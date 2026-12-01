@@ -6,11 +6,11 @@ os.environ["DATABASE_URL"] = (
 os.environ.setdefault("JWT_SECRET", "test-secret")
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from alembic import command
 from app.config import settings
 from app.database import engine
 from app.main import app
