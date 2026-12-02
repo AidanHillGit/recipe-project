@@ -161,7 +161,7 @@ def test_update_recipe_can_clear_description(client, user_a_headers):
     # assert
     assert response.status_code == 200
     body = response.json()
-    assert body["description"] == None
+    assert body["description"] is None
 
 
 def test_update_other_users_recipe_returns_404_and_keeps_it(client, user_a_headers, user_b_headers):
