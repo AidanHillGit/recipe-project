@@ -164,7 +164,9 @@ def test_update_recipe_can_clear_description(client, user_a_headers):
     assert body["description"] is None
 
 
-def test_update_other_users_recipe_returns_404_and_keeps_it(client, user_a_headers, user_b_headers):
+def test_update_other_users_recipe_returns_404_and_keeps_it(
+    client, user_a_headers, user_b_headers
+):
     # arrange: A creates a recipe
     created = client.post(
         "/recipes",
@@ -191,7 +193,7 @@ def test_update_other_users_recipe_returns_404_and_keeps_it(client, user_a_heade
 def test_update_missing_recipe_returns_404(client, user_a_headers):
     # act: update a missing recipe
     response = client.patch(
-        f"/recipes/999",
+        "/recipes/999",
         json={"title": "New title"},
         headers=user_a_headers,
     )
