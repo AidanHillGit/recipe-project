@@ -116,3 +116,113 @@ def test_delete_own_recipe_returns_204_then_404(client, user_a_headers):
 
     assert a_delete.status_code == 204
     assert a_get.status_code == 404
+
+
+def test_update_recipe_changes_only_sent_fields(client, user_a_headers):
+    # arrange: A creates a recipe
+    created = client.post(
+        "/recipes",
+        json={"title": "Soup", "description": "Tomato soup", "servings": 4},
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act: change only the title
+    response = client.patch(
+        f"/recipes/{recipe_id}",
+        json={"title": "New title"},
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "New title"
+    assert body["description"] == "Tomato soup"
+    assert body["servings"] == 4
+
+
+def test_update_recipe_can_clear_description(client, user_a_headers):
+    # arrange: A creates a recipe
+    created = client.post(
+        "/recipes",
+        json={"title": "Soup", "description": "Tomato soup", "servings": 4},
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act: change description to None
+    response = client.patch(
+        f"/recipes/{recipe_id}",
+        json={"description": None},
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 200
+    body = response.json()
+    assert body["description"] is None
+
+
+def test_update_other_users_recipe_returns_404_and_keeps_it(
+    client, user_a_headers, user_b_headers
+):
+    # arrange: A creates a recipe
+    created = client.post(
+        "/recipes",
+        json={"title": "Soup", "description": "Tomato soup", "servings": 4},
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act: try to change title as b
+    change_recipe_b = client.patch(
+        f"/recipes/{recipe_id}",
+        json={"title": "New title"},
+        headers=user_b_headers,
+    )
+
+    a_get = client.get(f"/recipes/{recipe_id}", headers=user_a_headers)
+
+    # assert
+    assert change_recipe_b.status_code == 404
+    body = a_get.json()
+    assert body["title"] == "Soup"
+
+
+def test_update_missing_recipe_returns_404(client, user_a_headers):
+    # act: update a missing recipe
+    response = client.patch(
+        "/recipes/999",
+        json={"title": "New title"},
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 404
+
+
+def test_update_recipe_invalid_input_returns_422(client, user_a_headers):
+    # arrange: A creates a recipe
+    created = client.post(
+        "/recipes",
+        json={"title": "Soup", "description": "Tomato soup", "servings": 4},
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act: send two invalid edits
+    bad_servings = client.patch(
+        f"/recipes/{recipe_id}",
+        json={"servings": 0},
+        headers=user_a_headers,
+    )
+    null_title = client.patch(
+        f"/recipes/{recipe_id}",
+        json={"title": None},
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert bad_servings.status_code == 422
+    assert null_title.status_code == 422
