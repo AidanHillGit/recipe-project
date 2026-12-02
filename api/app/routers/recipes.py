@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.deps import get_current_user, get_db
 from app.models import Recipe, User
-from app.schemas import RecipeCreate, RecipeRead
+from app.schemas import RecipeCreate, RecipeRead, RecipeUpdate
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -75,3 +75,25 @@ def delete_recipe(
         )
     db.delete(recipe)
     db.commit()
+
+
+@router.patch("/{recipe_id}", response_model=RecipeRead)
+def update_recipe(
+    recipe_id: int,
+    data: RecipeUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Edit one of the logged-in user's recipes. Only the fields sent change."""
+    recipe = db.get(Recipe, recipe_id)
+    if recipe is None or recipe.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found"
+        )
+
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(recipe, field, value)
+
+    db.commit()
+    db.refresh(recipe)
+    return recipe

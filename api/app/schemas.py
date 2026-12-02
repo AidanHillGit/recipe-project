@@ -40,3 +40,10 @@ class RecipeRead(BaseModel):
     servings: int
     total_minutes: int | None
     created_at: datetime
+
+
+class RecipeUpdate(BaseModel):
+    title: str = Field(default=None, min_length=1, max_length=100)
+    description: str | None = None
+    servings: int = Field(default=None, ge=1)
+    total_minutes: int | None = Field(default=None, ge=1, le=1440)
