@@ -24,7 +24,6 @@ class IngredientCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
 
-
 class IngredientRead(IngredientCreate):
     model_config = ConfigDict(from_attributes=True)
 
