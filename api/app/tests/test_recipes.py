@@ -226,3 +226,170 @@ def test_update_recipe_invalid_input_returns_422(client, user_a_headers):
     # assert
     assert bad_servings.status_code == 422
     assert null_title.status_code == 422
+
+
+def test_create_recipe_with_ingredients_and_steps(client, user_a_headers):
+    # act: create a recipe with 2 ingredients and 2 steps
+    response = client.post(
+        "/recipes",
+        json={
+            "title": "Pancakes",
+            "servings": 2,
+            "ingredients": [
+                {"quantity": 2, "unit": "cups", "name": "flour"},
+                {"name": "salt"},
+            ],
+            "steps": [{"text": "Mix"}, {"text": "Cook"}],
+        },
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 201
+    body = response.json()
+
+    names = [ingredient["name"] for ingredient in body["ingredients"]]
+    assert names == ["flour", "salt"]
+    positions = [ingredient["position"] for ingredient in body["ingredients"]]
+    assert positions == [0, 1]
+
+    texts = [step["text"] for step in body["steps"]]
+    assert texts == ["Mix", "Cook"]
+
+    salt = body["ingredients"][1]
+    assert salt["quantity"] is None
+    assert salt["unit"] is None
+
+
+def test_create_recipe_without_lists_has_empty_lists(client, user_a_headers):
+    # act: create a recipe with no ingredients or steps
+    response = client.post(
+        "/recipes",
+        json={"title": "Pancakes", "servings": 2},
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 201
+    body = response.json()
+    assert body["ingredients"] == []
+    assert body["steps"] == []
+
+
+def test_read_recipe_returns_ingredients_in_order(client, user_a_headers):
+    # arrange: A creates a recipe with 3 ingredients
+    created = client.post(
+        "/recipes",
+        json={
+            "title": "Pancakes",
+            "servings": 2,
+            "ingredients": [
+                {"quantity": 3, "unit": "cups", "name": "flour"},
+                {"name": "salt"},
+                {"name": "brown sugar"},
+            ],
+        },
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act: read it back
+    response = client.get(f"/recipes/{recipe_id}", headers=user_a_headers)
+
+    # assert
+    assert response.status_code == 200
+    names = [ingredient["name"] for ingredient in response.json()["ingredients"]]
+    assert names == ["flour", "salt", "brown sugar"]
+
+
+def test_update_ingredients_replaces_whole_list(client, user_a_headers):
+    # arrange: create a recipe with 2 ingredients and 2 steps
+    created = client.post(
+        "/recipes",
+        json={
+            "title": "Pancakes",
+            "servings": 2,
+            "ingredients": [
+                {"quantity": 2, "unit": "cups", "name": "flour"},
+                {"name": "salt"},
+            ],
+        },
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act: update the list
+    response = client.patch(
+        f"/recipes/{recipe_id}",
+        json={
+            "ingredients": [
+                {"quantity": 2, "unit": "cups", "name": "sugar"},
+            ],
+        },
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 200
+    names = [ingredient["name"] for ingredient in response.json()["ingredients"]]
+    assert names == ["sugar"]
+
+
+def test_update_title_keeps_ingredients(client, user_a_headers):
+    # arrange: create a recipe and ingredients stay on update
+    created = client.post(
+        "/recipes",
+        json={
+            "title": "Pancakes",
+            "servings": 2,
+            "ingredients": [
+                {"quantity": 2, "unit": "cups", "name": "flour"},
+                {"name": "salt"},
+            ],
+        },
+        headers=user_a_headers,
+    )
+    recipe_id = created.json()["id"]
+
+    # act change the recipe name
+    response = client.patch(
+        f"/recipes/{recipe_id}",
+        json={"title": "New title"},
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert response.status_code == 200
+    names = [ingredient["name"] for ingredient in response.json()["ingredients"]]
+    assert names == ["flour", "salt"]
+
+
+def test_create_recipe_invalid_ingredient_returns_422(client, user_a_headers):
+    # arrange: create a recipe with invalid ingredient
+    invalid_name = client.post(
+        "/recipes",
+        json={
+            "title": "Pancakes",
+            "servings": 2,
+            "ingredients": [
+                {"quantity": 2, "unit": "cups", "name": ""},
+            ],
+        },
+        headers=user_a_headers,
+    )
+
+    invalid_quantity = client.post(
+        "/recipes",
+        json={
+            "title": "Pancakes",
+            "servings": 2,
+            "ingredients": [
+                {"quantity": -1, "unit": "cups", "name": "flour"},
+            ],
+        },
+        headers=user_a_headers,
+    )
+
+    # assert
+    assert invalid_name.status_code == 422
+    assert invalid_quantity.status_code == 422
