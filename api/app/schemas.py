@@ -18,6 +18,31 @@ class UserRead(BaseModel):
     created_at: datetime
 
 
+class IngredientCreate(BaseModel):
+    quantity: float | None = Field(default=None, gt=0)
+    unit: str | None = Field(default=None, max_length=20)
+    name: str = Field(min_length=1, max_length=100)
+
+
+
+class IngredientRead(IngredientCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+
+
+class StepCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class StepRead(StepCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -25,6 +50,8 @@ class Token(BaseModel):
 
 class RecipeCreate(BaseModel):
     title: str = Field(min_length=1, max_length=100)
+    ingredients: list[IngredientCreate] = Field(default_factory=list, max_length=100)
+    steps: list[StepCreate] = Field(default_factory=list, max_length=100)
     description: str | None = None
     servings: int = Field(ge=1)
     total_minutes: int | None = Field(default=None, ge=1, le=1440)
@@ -36,6 +63,8 @@ class RecipeRead(BaseModel):
     id: int
     owner_id: int
     title: str
+    ingredients: list[IngredientRead]
+    steps: list[StepRead]
     description: str | None
     servings: int
     total_minutes: int | None
@@ -44,6 +73,8 @@ class RecipeRead(BaseModel):
 
 class RecipeUpdate(BaseModel):
     title: str = Field(default=None, min_length=1, max_length=100)
+    ingredients: list[IngredientCreate] = Field(default=None, max_length=100)
+    steps: list[StepCreate] = Field(default=None, max_length=100)
     description: str | None = None
     servings: int = Field(default=None, ge=1)
     total_minutes: int | None = Field(default=None, ge=1, le=1440)

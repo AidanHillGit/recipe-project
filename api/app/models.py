@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -29,8 +29,46 @@ class Recipe(Base):
     )
     title: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None]
+    ingredients: Mapped[list["Ingredient"]] = relationship(
+        back_populates="recipe",
+        cascade="all, delete-orphan",
+        order_by="Ingredient.position",
+    )
+    steps: Mapped[list["Step"]] = relationship(
+        back_populates="recipe",
+        cascade="all, delete-orphan",
+        order_by="Step.position",
+    )
     servings: Mapped[int]
     total_minutes: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class Ingredient(Base):
+    __tablename__ = "ingredients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recipe_id: Mapped[int] = mapped_column(
+        ForeignKey("recipes.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    quantity: Mapped[float | None]
+    unit: Mapped[str | None] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(100))
+
+    recipe: Mapped["Recipe"] = relationship(back_populates="ingredients")
+
+
+class Step(Base):
+    __tablename__ = "steps"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recipe_id: Mapped[int] = mapped_column(
+        ForeignKey("recipes.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    text: Mapped[str] = mapped_column(Text)
+
+    recipe: Mapped["Recipe"] = relationship(back_populates="steps")
