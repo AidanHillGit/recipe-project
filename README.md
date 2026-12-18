@@ -19,8 +19,8 @@ A user can sign up, log in, and keep a private recipe book on their phone. Nobod
 | Protected endpoints (`/auth/me`) |  Done |
 | Recipes: create, list, read, delete (owner-only) |  Done |
 | Automated tests, linting and CI on every pull request |  Done |
-| Recipes: ingredients, steps, tags, photos and editing |  Next |
-| Refresh tokens (stay logged in) |  Planned |
+| Recipes: ingredients, steps, tags, photos and editing |  Done |
+| Refresh tokens (stay logged in) |  Next |
 | iPhone app: sign-up, log-in and recipe screens |  Planned |
 | Hosted API and TestFlight build |  Planned |
 
@@ -130,6 +130,7 @@ The interactive API docs are at **http://localhost:8000/docs**. Use **Authorize*
 | GET | `/recipes` | List your recipes, newest first | Required |
 | GET | `/recipes/{id}` | Get one of your recipes | Required |
 | DELETE | `/recipes/{id}` | Delete one of your recipes | Required |
+| PATCH | `/recipes/{id}` | Edit one of your recipes | Required |
 
 Another user's recipe returns **404**, exactly like a recipe that doesn't exist, so the API never reveals that it's there.
 
