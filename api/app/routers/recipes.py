@@ -1,11 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.deps import get_current_user, get_db
-from app.models import Ingredient, Recipe, Step, User
+from app.models import Ingredient, Recipe, Step, Tag, User
 from app.schemas import (
     IngredientCreate,
     RecipeCreate,
@@ -27,6 +27,24 @@ def build_steps(items: list[StepCreate]) -> list[Step]:
     return [Step(position=i, text=item.text) for i, item in enumerate(items)]
 
 
+def get_or_create_tags(db: Session, owner_id: int, names: list[str]) -> list[Tag]:
+    """Return the user's tags for these names, creating any that don't exist yet."""
+    unique_names = list(dict.fromkeys(names))
+    if not unique_names:
+        return []
+
+    query = select(Tag).where(Tag.owner_id == owner_id, Tag.name.in_(unique_names))
+    found = {tag.name: tag for tag in db.scalars(query).all()}
+
+    tags = []
+    for name in unique_names:
+        if name in found:
+            tags.append(found[name])
+        else:
+            tags.append(Tag(owner_id=owner_id, name=name))
+    return tags
+
+
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=RecipeRead)
 def create_recipe(
     recipe_in: RecipeCreate,
@@ -42,6 +60,7 @@ def create_recipe(
         servings=recipe_in.servings,
         total_minutes=recipe_in.total_minutes,
         owner_id=current_user.id,
+        tags=get_or_create_tags(db, current_user.id, recipe_in.tags),
     )
     db.add(recipe)
     db.commit()
@@ -53,14 +72,24 @@ def create_recipe(
 def list_recipes(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    tag: Annotated[str | None, Query(max_length=30)] = None,
 ):
     """Return the logged-in user's recipes, newest first."""
     query = (
         select(Recipe)
         .where(Recipe.owner_id == current_user.id)
-        .options(selectinload(Recipe.ingredients), selectinload(Recipe.steps))
+        .options(
+            selectinload(Recipe.ingredients),
+            selectinload(Recipe.steps),
+            selectinload(Recipe.tags),
+        )
         .order_by(Recipe.created_at.desc())
     )
+
+    if tag:
+        tag_name = tag.strip().lower()
+        query = query.where(Recipe.tags.any(Tag.name == tag_name))
+
     recipes = db.scalars(query).all()
     return recipes
 
@@ -110,7 +139,9 @@ def update_recipe(
             status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found"
         )
 
-    changes = data.model_dump(exclude_unset=True, exclude={"ingredients", "steps"})
+    changes = data.model_dump(
+        exclude_unset=True, exclude={"ingredients", "steps", "tags"}
+    )
     for field, value in changes.items():
         setattr(recipe, field, value)
 
@@ -118,6 +149,8 @@ def update_recipe(
         recipe.ingredients = build_ingredients(data.ingredients)
     if data.steps is not None:
         recipe.steps = build_steps(data.steps)
+    if data.tags is not None:
+        recipe.tags = get_or_create_tags(db, current_user.id, data.tags)
 
     db.commit()
     db.refresh(recipe)

@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 
 class UserCreate(BaseModel):
@@ -16,6 +17,21 @@ class UserRead(BaseModel):
     email: EmailStr
     display_name: str
     created_at: datetime
+
+
+class TagRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+TagName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, min_length=1, max_length=30
+    ),
+]
 
 
 class IngredientCreate(BaseModel):
@@ -55,6 +71,8 @@ class RecipeCreate(BaseModel):
     servings: int = Field(ge=1)
     total_minutes: int | None = Field(default=None, ge=1, le=1440)
 
+    tags: list[TagName] = Field(default_factory=list, max_length=10)
+
 
 class RecipeRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -69,6 +87,8 @@ class RecipeRead(BaseModel):
     total_minutes: int | None
     created_at: datetime
 
+    tags: list[TagRead]
+
 
 class RecipeUpdate(BaseModel):
     title: str = Field(default=None, min_length=1, max_length=100)
@@ -77,3 +97,5 @@ class RecipeUpdate(BaseModel):
     description: str | None = None
     servings: int = Field(default=None, ge=1)
     total_minutes: int | None = Field(default=None, ge=1, le=1440)
+
+    tags: list[TagName] = Field(default=None, max_length=10)
