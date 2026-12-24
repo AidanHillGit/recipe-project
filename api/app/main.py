@@ -3,12 +3,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from app.database import engine
-from app.routers import auth, recipes
+from app.routers import auth, recipes, tags
 
 app = FastAPI(title="Recipe API")
 
 app.include_router(auth.router)
 app.include_router(recipes.router)
+app.include_router(tags.router)
 
 
 @app.get("/health")
