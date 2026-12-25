@@ -56,6 +56,7 @@ class Recipe(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     title: Mapped[str] = mapped_column(String(100))
+    photo_filename: Mapped[str | None] = mapped_column(String(64))
     description: Mapped[str | None]
     ingredients: Mapped[list["Ingredient"]] = relationship(
         back_populates="recipe",
@@ -76,6 +77,14 @@ class Recipe(Base):
         secondary=recipe_tags,
         order_by="Tag.name",
     )
+
+    @property
+    def photo_url(self) -> str | None:
+        """Where the app can fetch this recipe's photo, or None if it has none."""
+        if self.photo_filename:
+            return f"/recipes/{self.id}/photo"
+        return None
+
 
 
 class Ingredient(Base):

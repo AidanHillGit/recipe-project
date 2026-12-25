@@ -80,6 +80,7 @@ class RecipeRead(BaseModel):
     id: int
     owner_id: int
     title: str
+    photo_url: str | None
     ingredients: list[IngredientRead]
     steps: list[StepRead]
     description: str | None

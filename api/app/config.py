@@ -1,5 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from pathlib import Path
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
@@ -9,3 +11,5 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+media_dir: Path = Path("media")
