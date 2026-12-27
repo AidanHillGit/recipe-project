@@ -61,3 +61,10 @@ def user_a_headers(client):
 def user_b_headers(client):
     """Headers for a logged-in user B."""
     return _auth_headers(client, "b@example.com")
+
+
+@pytest.fixture(autouse=True)
+def media_dir(monkeypatch, tmp_path):
+    """Send uploaded photos to a fresh temporary folder for each test."""
+    monkeypatch.setattr(settings, "media_dir", tmp_path)
+    return tmp_path

@@ -86,7 +86,6 @@ class Recipe(Base):
         return None
 
 
-
 class Ingredient(Base):
     __tablename__ = "ingredients"
 
