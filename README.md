@@ -19,9 +19,9 @@ A user can sign up, log in, and keep a private recipe book on their phone. Nobod
 | Protected endpoints (`/auth/me`) |  Done |
 | Recipes: create, list, read, delete (owner-only) |  Done |
 | Automated tests, linting and CI on every pull request |  Done |
-| Recipes: ingredients, steps, tags, photos and editing |  Done |
-| Recipes: tags and filtering by tag | ✅ Done |
-| Recipes: photos | Next |
+| Recipes: ingredients, steps and editing |  Done |
+| Recipes: tags and filtering by tag | Done |
+| Recipes: photos | ✅ Done |
 | Refresh tokens (stay logged in) |  Next |
 | iPhone app: sign-up, log-in and recipe screens |  Planned |
 | Hosted API and TestFlight build |  Planned |
@@ -34,7 +34,7 @@ Later phases add the grocery list (scaling recipes and merging ingredients), sha
 
 | Part | Technology |
 | --- | --- |
-| API | Python, FastAPI, Pydantic |
+| API | Python, FastAPI, Pydantic, Pillow |
 | Database | PostgreSQL 17, SQLAlchemy 2, Alembic migrations |
 | Auth | Argon2 password hashing (pwdlib), JWT access tokens (PyJWT) |
 | Mobile app | React Native, Expo, TypeScript *(in progress)* |
@@ -68,12 +68,14 @@ recipe-project/
 │   │   ├── config.py         Settings loaded from .env
 │   │   ├── database.py       Database engine
 │   │   ├── models.py         SQLAlchemy tables
+│   │   ├── photos.py         Save and delete photos
 │   │   ├── schemas.py        Request and response shapes
 │   │   ├── security.py       Password hashing and tokens
 │   │   ├── deps.py           Shared dependencies (database session, current user)
 │   │   └── routers/
 │   │       ├── auth.py       /auth endpoints
-│   │       └── recipes.py    /recipes endpoints
+│   │       ├── recipes.py    /recipes endpoints, including photos
+│   │       └── tags.py       /tags endpoint
 │   ├── alembic/              Database migrations
 │   └── tests/                pytest suite
 └── mobile/                   React Native app (coming in Phase 1)
@@ -134,6 +136,9 @@ The interactive API docs are at **http://localhost:8000/docs**. Use **Authorize*
 | DELETE | `/recipes/{id}` | Delete one of your recipes | Required |
 | PATCH | `/recipes/{id}` | Edit one of your recipes | Required |
 | GET | `/tags` | List your tags, in alphabetical order | Required |
+| PUT | `/recipes/{id}/photo` | Upload or replace a recipe's photo (JPEG or PNG, up to 5 MB) | Required |
+| GET | `/recipes/{id}/photo` | Get a recipe's photo | Required |
+| DELETE | `/recipes/{id}/photo` | Remove a recipe's photo | Required |
 
 Another user's recipe returns **404**, exactly like a recipe that doesn't exist, so the API never reveals that it's there.
 
@@ -166,3 +171,4 @@ GitHub Actions runs all of these, plus the migrations from an empty database, on
 - **Short-lived, signed tokens.** Access tokens expire after 30 minutes and carry only the user's id.
 - **Migrations for every schema change.** The database is built entirely from versioned Alembic migrations, and CI rebuilds it from scratch on every pull request.
 - **Saved recipes will be copies.** When sharing arrives, saving a friend's recipe will create your own copy with credit to the original author, so it survives if they delete theirs.
+- **Uploaded photos are never trusted.** Every upload is checked with Pillow, resized, and re-saved as a new JPEG under a random name, which also removes hidden metadata like GPS location.
