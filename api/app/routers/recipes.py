@@ -1,11 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import settings
 from app.deps import get_current_user, get_db
 from app.models import Ingredient, Recipe, Step, Tag, User
+from app.photos import MAX_UPLOAD_BYTES, delete_photo, save_photo
 from app.schemas import (
     IngredientCreate,
     RecipeCreate,
@@ -121,8 +124,14 @@ def delete_recipe(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found"
         )
+
+    filename = recipe.photo_filename
+
     db.delete(recipe)
     db.commit()
+
+    if filename:
+        delete_photo(filename)
 
 
 @router.patch("/{recipe_id}", response_model=RecipeRead)
@@ -155,3 +164,86 @@ def update_recipe(
     db.commit()
     db.refresh(recipe)
     return recipe
+
+
+@router.put("/{recipe_id}/photo", response_model=RecipeRead)
+def add_image_recipe(
+    recipe_id: int,
+    file: UploadFile,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    recipe = db.get(Recipe, recipe_id)
+    if recipe is None or recipe.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found"
+        )
+
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="Image is too large"
+        )
+
+    try:
+        filename = save_photo(data)
+    except Exception as err:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Not a valid image",
+        ) from err
+
+    old_filename = recipe.photo_filename
+    recipe.photo_filename = filename
+    db.commit()
+
+    if old_filename:
+        delete_photo(old_filename)
+
+    db.refresh(recipe)
+    return recipe
+
+
+@router.get("/{recipe_id}/photo")
+def read_recipe_photo(
+    recipe_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    recipe = db.get(Recipe, recipe_id)
+    if recipe is None or recipe.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found"
+        )
+
+    if recipe.photo_filename is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found"
+        )
+
+    filename = recipe.photo_filename
+    path = settings.media_dir / filename
+
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@router.delete("/{recipe_id}/photo", status_code=status.HTTP_204_NO_CONTENT)
+def delete_recipe_photo(
+    recipe_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Remove the photo from one of the logged-in user's recipes."""
+    recipe = db.get(Recipe, recipe_id)
+    if recipe is None or recipe.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Recipe not found"
+        )
+
+    filename = recipe.photo_filename
+    recipe.photo_filename = None
+    db.commit()
+
+    if filename:
+        delete_photo(filename)
